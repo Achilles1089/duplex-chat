@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DuplexChat — AI that thinks while you type</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a2e;
+            --bg-card: #16162a;
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888aa;
+            --text-muted: #555577;
+            --accent: #6c5ce7;
+            --accent-light: #a29bfe;
+            --accent-glow: rgba(108, 92, 231, 0.3);
+            --green: #00e676;
+            --green-dim: rgba(0, 230, 118, 0.15);
+            --yellow: #ffd600;
+            --yellow-dim: rgba(255, 214, 0, 0.15);
+            --red: #ff5252;
+            --red-dim: rgba(255, 82, 82, 0.15);
+            --purple: #b388ff;
+            --border: rgba(255, 255, 255, 0.06);
+            --radius: 12px;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* === HEADER === */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-secondary);
+            backdrop-filter: blur(20px);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 18px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header h1 span {
+            font-weight: 300;
+            -webkit-text-fill-color: var(--text-secondary);
+        }
+
+        .connection-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .connection-badge.connected {
+            background: var(--green-dim);
+            color: var(--green);
+        }
+
+        .connection-badge.disconnected {
+            background: var(--red-dim);
+            color: var(--red);
+        }
+
+        .connection-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* === MAIN LAYOUT === */
+        .main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* === CHAT AREA === */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scroll-behavior: smooth;
+        }
+
+        .messages::-webkit-scrollbar { width: 4px; }
+        .messages::-webkit-scrollbar-track { background: transparent; }
+        .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .message {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 80%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user { align-self: flex-end; }
+        .message.assistant { align-self: flex-start; }
+
+        .message-label {
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            padding: 0 8px;
+        }
+
+        .message.user .message-label { text-align: right; }
+
+        .message-bubble {
+            padding: 12px 18px;
+            border-radius: var(--radius);
+            line-height: 1.6;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: linear-gradient(135deg, var(--accent), #7c6cf0);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant .message-bubble {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-stats {
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            padding: 0 8px;
+        }
+
+        /* === PREVIEW PANE === */
+        .preview-container {
+            border-top: 1px solid var(--border);
+            background: var(--bg-secondary);
+            min-height: 0;
+            transition: all var(--transition);
+        }
+
+        .preview-container.active {
+            min-height: 80px;
+        }
+
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 24px;
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .preview-header .label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .state-badge {
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .state-badge.idle { background: var(--bg-tertiary); color: var(--text-muted); }
+        .state-badge.buffering { background: var(--yellow-dim); color: var(--yellow); }
+        .state-badge.speculating {
+            background: var(--accent-glow);
+            color: var(--accent-light);
+            animation: specPulse 1.5s infinite;
+        }
+        .state-badge.committed { background: var(--green-dim); color: var(--green); }
+
+        @keyframes specPulse {
+            0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+            50% { box-shadow: 0 0 12px 2px var(--accent-glow); }
+        }
+
+        .preview-stats {
+            display: flex;
+            gap: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .preview-stats .stat-value { color: var(--text-secondary); }
+
+        .preview-content {
+            padding: 4px 24px 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            opacity: 0.6;
+            font-style: italic;
+            max-height: 150px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            transition: opacity 0.3s ease;
+        }
+
+        .preview-content.active {
+            opacity: 0.8;
+        }
+
+        .preview-content::-webkit-scrollbar { width: 3px; }
+        .preview-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .typing-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 14px;
+            background: var(--accent-light);
+            animation: blink 0.8s infinite;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* === INPUT AREA === */
+        .input-area {
+            padding: 16px 24px 20px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-secondary);
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-wrapper textarea {
+            flex: 1;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: none;
+            min-height: 48px;
+            max-height: 120px;
+            transition: border-color var(--transition);
+            outline: none;
+        }
+
+        .input-wrapper textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .input-wrapper textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .send-btn {
+            width: 48px;
+            height: 48px;
+            border: none;
+            border-radius: var(--radius);
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition);
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .send-btn:active { transform: scale(0.95); }
+
+        .send-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* === SIDEBAR === */
+        .sidebar {
+            width: 280px;
+            border-left: 1px solid var(--border);
+            background: var(--bg-secondary);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-card .value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .stat-card .label {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-card.accent .value { color: var(--accent-light); }
+        .stat-card.green .value { color: var(--green); }
+        .stat-card.yellow .value { color: var(--yellow); }
+
+        /* Config controls */
+        .config-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .config-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .config-item label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .config-item label span {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-light);
+        }
+
+        .config-item input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            outline: none;
+        }
+
+        .config-item input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .config-item input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Empty state */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 48px;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            opacity: 0.3;
+        }
+
+        .empty-state h2 {
+            font-size: 20px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .empty-state p {
+            font-size: 14px;
+            line-height: 1.6;
+            max-width: 360px;
+        }
+
+        .empty-state kbd {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        /* === BENCHMARK === */
+        .benchmark-section { margin-top: 4px; }
+
+        .bench-btn {
+            width: 100%;
+            padding: 10px 16px;
+            border: 1px solid var(--accent);
+            border-radius: var(--radius);
+            background: transparent;
+            color: var(--accent-light);
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .bench-btn:hover {
+            background: var(--accent-glow);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .bench-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .bench-btn.running {
+            border-color: var(--yellow);
+            color: var(--yellow);
+            animation: specPulse 1.5s infinite;
+        }
+
+        .bench-input {
+            width: 100%;
+            padding: 8px 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            outline: none;
+            margin-bottom: 8px;
+            transition: border-color var(--transition);
+        }
+
+        .bench-input:focus { border-color: var(--accent); }
+        .bench-input::placeholder { color: var(--text-muted); }
+
+        .bench-results {
+            margin-top: 12px;
+            display: none;
+        }
+
+        .bench-results.visible { display: block; }
+
+        .bench-comparison {
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .bench-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .bench-row:last-child { border-bottom: none; }
+
+        .bench-row .metric { color: var(--text-muted); }
+        .bench-row .traditional { color: var(--text-secondary); }
+        .bench-row .duplex { color: var(--green); }
+        .bench-row .speedup { color: var(--accent-light); font-weight: 600; }
+
+        .bench-row-header {
+            background: rgba(255,255,255,0.03);
+            font-weight: 600;
+        }
+
+        .bench-row-header .metric { color: var(--text-secondary); }
+        .bench-row-header .traditional { color: var(--yellow); }
+        .bench-row-header .duplex { color: var(--green); }
+        .bench-row-header .speedup { color: var(--accent-light); }
+
+        .bench-verdict {
+            margin-top: 8px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .bench-verdict.win {
+            background: var(--green-dim);
+            color: var(--green);
+        }
+
+        .bench-verdict.loss {
+            background: var(--red-dim);
+            color: var(--red);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">D</div>
+            <h1>DuplexChat <span>— AI that thinks while you type</span></h1>
+        </div>
+        <div id="connectionBadge" class="connection-badge disconnected">
+            <div class="connection-dot"></div>
+            <span id="connectionText">Connecting...</span>
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- Chat Area -->
+        <div class="chat-area">
+            <!-- Messages -->
+            <div id="messages" class="messages">
+                <div class="empty-state" id="emptyState">
+                    <div class="icon">⚡</div>
+                    <h2>Start typing to see the magic</h2>
+                    <p>DuplexChat begins generating a response while you type.
+                    The preview appears below — when you press <kbd>Enter</kbd>, it's already done.</p>
+                </div>
+            </div>
+
+            <!-- Preview Pane -->
+            <div id="previewContainer" class="preview-container">
+                <div class="preview-header">
+                    <div class="label">
+                        <span style="color: var(--text-muted)">PREVIEW</span>
+                        <span id="stateBadge" class="state-badge idle">IDLE</span>
+                    </div>
+                    <div class="preview-stats">
+                        <span>tokens: <span class="stat-value" id="previewTokens">0</span></span>
+                        <span>tok/s: <span class="stat-value" id="previewTokS">—</span></span>
+                    </div>
+                </div>
+                <div id="previewContent" class="preview-content"></div>
+            </div>
+
+            <!-- Input -->
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <textarea
+                        id="inputBox"
+                        placeholder="Start typing... the AI is already listening"
+                        rows="1"
+                    ></textarea>
+                    <button class="send-btn" id="sendBtn" title="Send (Enter)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div>
+                <h3>Session Stats</h3>
+                <div class="stat-grid">
+                    <div class="stat-card accent">
+                        <div class="value" id="statTokens">0</div>
+                        <div class="label">Total Tokens</div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="value" id="statTokS">—</div>
+                        <div class="label">tok/s</div>
+                    </div>
+                    <div class="stat-card yellow">
+                        <div class="value" id="statPromoted">0</div>
+                        <div class="label">Promoted</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="value" id="statWasted">0</div>
+                        <div class="label">Wasted</div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h3>Configuration</h3>
+                <div class="config-group">
+                    <div class="config-item">
+                        <label>Debounce <span id="debounceValue">400ms</span></label>
+                        <input type="range" id="debounceSlider" min="100" max="1500" value="400" step="50">
+                    </div>
+                    <div class="config-item">
+                        <label>Min Words <span id="minWordsValue">3</span></label>
+                        <input type="range" id="minWordsSlider" min="1" max="8" value="3" step="1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="benchmark-section">
+                <h3>⚡ Benchmark</h3>
+                <input type="text" class="bench-input" id="benchInput" placeholder="Enter test prompt..." value="What is the capital of France?">
+                <button class="bench-btn" id="benchBtn" onclick="runBenchmark()">Run Benchmark</button>
+                <div class="bench-results" id="benchResults">
+                    <div class="bench-comparison" id="benchTable"></div>
+                    <div class="bench-verdict" id="benchVerdict"></div>
+                </div>
+            </div>
+
+            <div>
+                <h3>How It Works</h3>
+                <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
+                    <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px">
+                        <span style="color:var(--yellow)">⬤</span>
+                        <span><strong>Buffering</strong> — Waiting for enough words</span>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px">
+                        <span style="color:var(--accent-light)">⬤</span>
+                        <span><strong>Speculating</strong> — AI is generating a preview</span>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px">
+                        <span style="color:var(--green)">⬤</span>
+                        <span><strong>Committed</strong> — You pressed Enter, response locked in</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === STATE ===
+        let ws = null;
+        let seq = 0;
+        let currentState = 'idle';
+        let previewText = '';
+        let promotedCount = 0;
+        let lastTokS = 0;
+        let specDone = false;      // True when speculation finished before commit
+        let lastTokenCount = 0;
+        let lastElapsed = 0;
+
+        // === DOM ===
+        const $ = id => document.getElementById(id);
+        const input = $('inputBox');
+        const messages = $('messages');
+        const emptyState = $('emptyState');
+        const previewContent = $('previewContent');
+        const previewContainer = $('previewContainer');
+        const stateBadge = $('stateBadge');
+        const sendBtn = $('sendBtn');
+
+        // === WEBSOCKET ===
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${location.host}/ws`);
+
+            ws.onopen = () => {
+                $('connectionBadge').className = 'connection-badge connected';
+                $('connectionText').textContent = 'Connected';
+                input.focus();
+            };
+
+            ws.onclose = () => {
+                $('connectionBadge').className = 'connection-badge disconnected';
+                $('connectionText').textContent = 'Disconnected';
+                setTimeout(connect, 2000);
+            };
+
+            ws.onerror = () => {
+                $('connectionBadge').className = 'connection-badge disconnected';
+                $('connectionText').textContent = 'Error';
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+        }
+
+        function send(type, payload = {}) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type, ...payload }));
+            }
+        }
+
+        // === MESSAGE HANDLERS ===
+        function handleMessage(data) {
+            switch (data.type) {
+                case 'connected':
+                    break;
+
+                case 'models':
+                    break;
+
+                case 'state':
+                    updateState(data.state);
+                    break;
+
+                case 'preview_token':
+                    previewText += data.token;
+                    renderPreview();
+                    $('previewTokens').textContent = data.n;
+                    $('previewTokS').textContent = data.tok_s;
+                    lastTokS = data.tok_s;
+                    $('statTokS').textContent = data.tok_s;
+                    break;
+
+                case 'token':
+                    previewText += data.token;
+                    renderPreview();
+                    $('previewTokens').textContent = data.n;
+                    $('previewTokS').textContent = data.tok_s;
+                    lastTokS = data.tok_s;
+                    $('statTokS').textContent = data.tok_s;
+                    break;
+
+                case 'promoted':
+                    promotedCount++;
+                    $('statPromoted').textContent = promotedCount;
+                    updateState('committed');
+                    // Flash the preview as "promoted"
+                    previewContent.style.opacity = '1';
+                    previewContent.style.fontStyle = 'normal';
+                    previewContent.style.color = 'var(--green)';
+                    setTimeout(() => {
+                        previewContent.style.color = '';
+                    }, 800);
+                    // If speculation already finished (specDone flag), move to chat now
+                    if (specDone && previewText) {
+                        addMessage('assistant', previewText, {
+                            tok_s: lastTokS,
+                            tokens: lastTokenCount,
+                            elapsed: lastElapsed,
+                        });
+                        previewText = '';
+                        specDone = false;
+                        renderPreview();
+                        updateState('idle');
+                    }
+                    break;
+
+                case 'cancelled':
+                    $('statWasted').textContent = data.total_wasted;
+                    break;
+
+                case 'done':
+                    if (!data.speculative && previewText) {
+                        // Non-speculative or promoted — move preview to chat
+                        addMessage('assistant', previewText, {
+                            tok_s: data.tok_s,
+                            tokens: data.tokens,
+                            elapsed: data.elapsed,
+                        });
+                        previewText = '';
+                        specDone = false;
+                        renderPreview();
+                        $('statTokens').textContent = data.total_tokens;
+                    }
+                    if (data.speculative && !data.promoted) {
+                        // Speculation finished but user hasn't committed yet
+                        // Store stats so promoted handler can use them
+                        specDone = true;
+                        lastTokenCount = data.tokens;
+                        lastElapsed = data.elapsed;
+                    }
+                    break;
+
+                case 'cleared':
+                    previewText = '';
+                    renderPreview();
+                    break;
+
+                case 'benchmark_token':
+                    benchTokenCount++;
+                    benchResponse += data.token;
+                    break;
+
+                case 'benchmark_done':
+                    finishBenchmark(data);
+                    break;
+
+                case 'error':
+                    console.error('Server error:', data.error);
+                    break;
+            }
+        }
+
+        function updateState(state) {
+            currentState = state;
+            stateBadge.className = `state-badge ${state}`;
+            stateBadge.textContent = state.toUpperCase();
+
+            if (state === 'speculating' || state === 'committed') {
+                previewContainer.classList.add('active');
+            } else if (state === 'idle') {
+                previewContainer.classList.remove('active');
+                previewContent.style.opacity = '';
+                previewContent.style.fontStyle = '';
+            }
+        }
+
+        function renderPreview() {
+            if (!previewText) {
+                previewContent.innerHTML = '';
+                previewContent.classList.remove('active');
+                return;
+            }
+            previewContent.classList.add('active');
+
+            const isSpeculative = currentState === 'speculating';
+            previewContent.style.opacity = isSpeculative ? '0.6' : '0.9';
+            previewContent.style.fontStyle = isSpeculative ? 'italic' : 'normal';
+
+            previewContent.innerHTML = previewText + (
+                currentState !== 'idle' ? '<span class="typing-cursor"></span>' : ''
+            );
+
+            // Auto-scroll preview
+            previewContent.scrollTop = previewContent.scrollHeight;
+        }
+
+        // === CHAT ===
+        function addMessage(role, text, stats = null) {
+            if (emptyState) emptyState.remove();
+
+            const msg = document.createElement('div');
+            msg.className = `message ${role}`;
+
+            const label = document.createElement('div');
+            label.className = 'message-label';
+            label.textContent = role === 'user' ? 'You' : 'AI';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'message-bubble';
+            bubble.textContent = text;
+
+            msg.appendChild(label);
+            msg.appendChild(bubble);
+
+            if (stats) {
+                const statsEl = document.createElement('div');
+                statsEl.className = 'message-stats';
+                statsEl.textContent = `${stats.tokens} tokens · ${stats.tok_s} tok/s · ${stats.elapsed}s`;
+                msg.appendChild(statsEl);
+            }
+
+            messages.appendChild(msg);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        // === INPUT HANDLING ===
+        input.addEventListener('input', () => {
+            // Auto-resize
+            input.style.height = 'auto';
+            input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+
+            const text = input.value.trim();
+            seq++;
+
+            if (!text) {
+                send('clear', { seq });
+                return;
+            }
+
+            send('typing', { text, cursor: input.selectionStart, seq });
+        });
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                commitMessage();
+            }
+        });
+
+        sendBtn.addEventListener('click', commitMessage);
+
+        function commitMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            seq++;
+            addMessage('user', text);
+
+            // If we have speculative preview text, keep it as the start of the response
+            // The server will decide whether to promote or restart
+
+            send('commit', { text, seq });
+
+            input.value = '';
+            input.style.height = 'auto';
+        }
+
+        // === CONFIG ===
+        $('debounceSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            $('debounceValue').textContent = val + 'ms';
+            send('config', { debounce_ms: val });
+        });
+
+        $('minWordsSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            $('minWordsValue').textContent = val;
+            send('config', { min_words: val });
+        });
+
+        // === BENCHMARK ===
+        let benchRunning = false;
+        let benchTokenCount = 0;
+        let benchResponse = '';
+        let duplexStats = null;  // Captured from last duplex interaction
+
+        // Track duplex stats from regular usage
+        let lastDuplexTTFT = null;
+        let lastDuplexTokS = null;
+        let lastDuplexElapsed = null;
+        let lastDuplexTokens = null;
+        let lastTypingStartTime = null;
+
+        // Hook into typing to capture when user starts
+        const origInputHandler = input.oninput;
+        input.addEventListener('input', () => {
+            if (!lastTypingStartTime && input.value.trim()) {
+                lastTypingStartTime = performance.now();
+            }
+            if (!input.value.trim()) {
+                lastTypingStartTime = null;
+            }
+        });
+
+        function runBenchmark() {
+            const prompt = $('benchInput').value.trim();
+            if (!prompt || benchRunning) return;
+
+            benchRunning = true;
+            benchTokenCount = 0;
+            benchResponse = '';
+
+            const btn = $('benchBtn');
+            btn.textContent = 'Running...';
+            btn.classList.add('running');
+            btn.disabled = true;
+
+            // First, run the duplex test: simulate typing the prompt
+            const words = prompt.split(' ');
+            let wordIndex = 0;
+            let duplexStartTime = performance.now();
+            let duplexFirstToken = null;
+            let duplexTokens = 0;
+            let duplexTokS = 0;
+            let duplexDone = false;
+
+            // Capture duplex tokens via a temporary listener
+            const duplexTokenHandler = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'preview_token' && !duplexDone) {
+                    if (!duplexFirstToken) duplexFirstToken = performance.now();
+                    duplexTokens++;
+                    duplexTokS = data.tok_s || 0;
+                }
+                if (data.type === 'done' && data.speculative && !duplexDone) {
+                    duplexDone = true;
+                    const duplexElapsed = (performance.now() - duplexStartTime) / 1000;
+                    const duplexTTFT = duplexFirstToken ? (duplexFirstToken - duplexStartTime) / 1000 : duplexElapsed;
+
+                    duplexStats = {
+                        ttft: duplexTTFT,
+                        tok_s: duplexTokS || (duplexTokens / duplexElapsed),
+                        tokens: duplexTokens,
+                        elapsed: duplexElapsed,
+                    };
+
+                    // Now clear and run traditional benchmark
+                    ws.removeEventListener('message', duplexTokenHandler);
+                    send('clear', { seq: ++seq });
+                    previewText = '';
+                    renderPreview();
+
+                    setTimeout(() => {
+                        send('benchmark', { text: prompt });
+                    }, 500);
+                }
+            };
+
+            ws.addEventListener('message', duplexTokenHandler);
+
+            // Simulate typing word by word
+            let typed = '';
+            const typeInterval = setInterval(() => {
+                if (wordIndex >= words.length) {
+                    clearInterval(typeInterval);
+                    // Wait for speculation to finish or timeout
+                    setTimeout(() => {
+                        if (!duplexDone) {
+                            duplexDone = true;
+                            const duplexElapsed = (performance.now() - duplexStartTime) / 1000;
+                            duplexStats = {
+                                ttft: duplexFirstToken ? (duplexFirstToken - duplexStartTime) / 1000 : duplexElapsed,
+                                tok_s: duplexTokS,
+                                tokens: duplexTokens,
+                                elapsed: duplexElapsed,
+                            };
+                            ws.removeEventListener('message', duplexTokenHandler);
+                            send('clear', { seq: ++seq });
+                            previewText = '';
+                            renderPreview();
+                            setTimeout(() => send('benchmark', { text: prompt }), 500);
+                        }
+                    }, 8000);
+                    return;
+                }
+                typed += (wordIndex > 0 ? ' ' : '') + words[wordIndex];
+                wordIndex++;
+                seq++;
+                send('typing', { text: typed, cursor: typed.length, seq });
+            }, 300);
+        }
+
+        function finishBenchmark(data) {
+            benchRunning = false;
+            const btn = $('benchBtn');
+            btn.textContent = 'Run Benchmark';
+            btn.classList.remove('running');
+            btn.disabled = false;
+
+            const traditional = {
+                ttft: data.ttft,
+                tok_s: data.tok_s,
+                tokens: data.tokens,
+                elapsed: data.elapsed,
+            };
+
+            const duplex = duplexStats || { ttft: 0, tok_s: 0, tokens: 0, elapsed: 0 };
+
+            // Calculate effective TTFT for duplex:
+            // In duplex, the user was typing while tokens were generated.
+            // Effective TTFT = 0 if any tokens were generated before user finished typing.
+            const typingTime = duplex.elapsed;  // Time from first keystroke to speculation completion
+            const effectiveTTFT = duplex.tokens > 0 ? Math.max(0, duplex.ttft) : traditional.ttft;
+
+            const ttftSpeedup = traditional.ttft > 0 ? (traditional.ttft / Math.max(effectiveTTFT, 0.001)) : 1;
+
+            // Build comparison table
+            const table = $('benchTable');
+            table.innerHTML = `
+                <div class="bench-row bench-row-header">
+                    <span class="metric">Metric</span>
+                    <span class="traditional">Traditional</span>
+                    <span class="duplex">Duplex</span>
+                </div>
+                <div class="bench-row">
+                    <span class="metric">TTFT</span>
+                    <span class="traditional">${traditional.ttft.toFixed(2)}s</span>
+                    <span class="duplex">${effectiveTTFT.toFixed(2)}s</span>
+                </div>
+                <div class="bench-row">
+                    <span class="metric">Tok/s</span>
+                    <span class="traditional">${traditional.tok_s}</span>
+                    <span class="duplex">${duplex.tok_s.toFixed ? duplex.tok_s.toFixed(1) : duplex.tok_s}</span>
+                </div>
+                <div class="bench-row">
+                    <span class="metric">Tokens</span>
+                    <span class="traditional">${traditional.tokens}</span>
+                    <span class="duplex">${duplex.tokens}</span>
+                </div>
+                <div class="bench-row">
+                    <span class="metric">Total Time</span>
+                    <span class="traditional">${traditional.elapsed}s</span>
+                    <span class="duplex">${duplex.elapsed.toFixed(2)}s</span>
+                </div>
+            `;
+
+            // Verdict
+            const verdict = $('benchVerdict');
+            const tokensPreloaded = duplex.tokens;
+            if (tokensPreloaded > 0) {
+                const savedTime = (tokensPreloaded / traditional.tok_s);
+                verdict.className = 'bench-verdict win';
+                verdict.innerHTML = `⚡ ${tokensPreloaded} tokens pre-generated · ~${savedTime.toFixed(1)}s saved`;
+            } else {
+                verdict.className = 'bench-verdict loss';
+                verdict.innerHTML = `No speculation triggered — try a longer prompt`;
+            }
+
+            $('benchResults').classList.add('visible');
+        }
+
+        // === INIT ===
+        connect();
+    </script>
+</body>
+</html>
